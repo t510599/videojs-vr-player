@@ -114,15 +114,16 @@
 						zoomFovUnit: 1
 					}, options);
 
+					this.evCache = [];
+					this.cacheCleanTimer = null;
+					this.prevDiff = -1;
+
 					this.setup();
 				}
 
-				zoomHandler (ev) {
-					if (this.player.paused()) return;
-					ev.preventDefault();
-
+				zoom (zoomOut) {
 					const vr = this.player.vr();
-					let fov = vr.camera.fov + ((ev.deltaY < 0) ? -1 : 1) * this.options.zoomFovUnit;
+					let fov = vr.camera.fov + ((zoomOut) ? -1 : 1) * this.options.zoomFovUnit;
 
 					fov = Math.min(this.options.maxFov, Math.max(this.options.minFov, fov));
 
@@ -130,9 +131,63 @@
 					vr.camera.updateProjectionMatrix();
 				}
 
+				zoomWheelHandler(ev) {
+					if (this.player.paused()) return;
+					ev.preventDefault();
+
+					this.zoom(ev.deltaY < 0);
+				}
+
+				pointerdownHandler(ev) {
+					this.evCache.push(ev);
+				}
+
+				pointerupHandler(ev) {
+					if (this.cleanCacheTimer) clearTimeout(this.cleanCacheTimer);
+
+					// Remove this event from the target's cache
+					const index = this.evCache.findIndex(
+						(cachedEv) => cachedEv.pointerId === ev.pointerId
+					);
+					this.evCache.splice(index, 1);
+
+					if (this.evCache.length < 2) {
+						this.prevDiff = -1;
+					}
+
+					// reset zoom
+					this.cleanCacheTimer = setTimeout(() => { this.evCache = []; this.prevDiff = -1; }, 3000);
+				}
+
+				zoomPointerHandler(ev) {
+					if (this.cleanCacheTimer) clearTimeout(this.cleanCacheTimer);
+					this.cleanCacheTimer = null;
+
+					const index = this.evCache.findIndex(
+						(cachedEv) => cachedEv.pointerId === ev.pointerId
+					);
+					this.evCache[index] = ev;
+
+					if (this.evCache.length === 2) {
+						// Calculate the distance between the two pointers
+						const curDiff = Math.abs(this.evCache[0].clientX - this.evCache[1].clientX);
+
+						if (this.prevDiff > 0) {
+							this.zoom(curDiff > this.prevDiff);
+						}
+
+						// Cache the distance for the next move event
+						this.prevDiff = curDiff;
+					}
+				}
+
 				setup() {
 					const $video = this.player.el();
-					$video.on('wheel', this.zoomHandler.bind(this));
+					$video.on('wheel', this.zoomWheelHandler.bind(this));
+
+					$video.on('pointerup', this.pointerupHandler.bind(this))
+					$video.on('pointerdown', this.pointerdownHandler.bind(this))
+					$video.on('pointermove', this.zoomPointerHandler.bind(this));
 				}
 			}
 
