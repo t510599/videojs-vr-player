@@ -34,7 +34,7 @@
 				margin-top: 1em;
 			}
 
-			.video-js {
+			.video-js:not(.vjs-fullscreen) {
 				max-width: 85vw;
 			}
 
@@ -239,6 +239,17 @@
 			videojs.registerPlugin('vrUIPatch', VrUIPatch);
 		</script>
 		<script>
+			if (videojs.browser.IS_IOS) {
+				async function requestPermission() {
+					if (typeof DeviceMotionEvent.requestPermission !== "function") return;
+
+					const permission = await DeviceMotionEvent.requestPermission();
+
+					window.removeEventListener("click", requestPermission);
+				}
+				window.addEventListener("click", requestPermission);
+			}
+
 			let $srcBtn = dqs("button#src-btn");
 			let $input = dqs("input#src-input");
 
