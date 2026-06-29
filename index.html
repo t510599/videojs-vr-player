@@ -342,8 +342,7 @@
 			window.addEventListener("drop", ev => {
 				ev.preventDefault();
 				player.el().classList.toggle("dropping", false);
-				if (ev.target.closest(".video-js") != player.el()) return;
-				selectFile(ev);
+				if (ev.target.closest(".video-js") == player.el()) selectFile(ev);
 			});
 		</script>
 	</body>
