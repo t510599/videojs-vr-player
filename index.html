@@ -194,6 +194,51 @@
 			videojs.registerPlugin('vrZoom', VrZoom);
 		</script>
 		<script>
+			class VrUIPatch extends Plugin {
+				constructor(player, options={}) {
+					super(player, options);
+					this.player = player;
+
+					this.evCache = null;
+					this.clickTimeout = options?.clickTimeout || 100;
+
+					this.setup();
+				}
+
+				pointerDownHandler(ev) {
+					this.evCache = ev;
+				}
+
+				pointerUpHandler(ev) {
+					if (this.evCache && ev.timeStamp - this.evCache.timeStamp < this.clickTimeout) {
+						const vr = this.player.vr();
+
+						if (!vr.vrDisplay.cardboardUI_) return;
+
+						vr.vrDisplay.requestPresent([{source: vr.renderedCanvas}]).then(() => {
+							const clickEmuEv = new window.MouseEvent('click', {
+								screenX: ev.screenX,
+								screenY: ev.screenY,
+								clientX: ev.clientX,
+								clientY: ev.clientY
+							});
+							vr.renderedCanvas.dispatchEvent(clickEmuEv);
+						});
+					}
+
+					this.evCache = null;
+				}
+
+				setup() {
+					const $video = this.player.el();
+					$video.on('pointerup', this.pointerUpHandler.bind(this));
+					$video.on('pointerdown', this.pointerDownHandler.bind(this));
+				}
+			}
+
+			videojs.registerPlugin('vrUIPatch', VrUIPatch);
+		</script>
+		<script>
 			let $srcBtn = dqs("button#src-btn");
 			let $input = dqs("input#src-input");
 
@@ -201,6 +246,7 @@
 			player.width(window.visualViewport.width * 0.9);
 			player.vr({ projection: '180' });
 			player.vrZoom({ minFov: 0, zoomFovUnit: 3 });
+			if (videojs.browser.IS_ANDROID) player.vrUIPatch();
 
 			$srcBtn.on("click", setVideo);
 
