@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>Video.js VR</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+
+		<script src="https://cdn.jsdelivr.net/npm/video.js@7.10.2/dist/video.min.js "></script>
+		<link href=" https://cdn.jsdelivr.net/npm/video.js@7.10.2/dist/video-js.min.css " rel="stylesheet">
+		<script src=" https://cdn.jsdelivr.net/npm/videojs-vr@1.7.2/dist/videojs-vr.min.js "></script>
+		<link href=" https://cdn.jsdelivr.net/npm/videojs-vr@1.7.2/dist/videojs-vr.min.css " rel="stylesheet">
+		<style>
+			html, body {
+				padding: 0;
+				margin: 0;
+				height: 100%;
+			}
+
+			body {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+
+				color: rgb(250, 250, 250);
+				background-color: rgb(30, 30, 30);
+
+				font-family: 'Noto Sans TC';
+			}
+
+			body > *:not(first-child) {
+				margin-top: 1em;
+			}
+
+			.video-js {
+				max-width: 85vw;
+			}
+
+			button {
+				display: inline-block;
+				border: none;
+				border-radius: 0.4rem;
+				padding: .25em 1em;
+				line-height: 1.5;
+
+				color: rgb(30, 30, 30);
+				background-color: rgb(250, 250, 250);
+			}
+
+			button:hover {
+				cursor: pointer;
+			}
+
+			input {
+				display: inline-block;
+				border: 1px solid #3e3e3e;
+				border-radius: 0.4rem;
+				padding: .25em .5em;
+				line-height: 1.5;
+
+				color: rgb(250, 250, 250);
+				background: transparent;
+			}
+		</style>
+		<style>
+			input[type="file"] {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<video id="my-video" class="video-js" autoplay controls crossorigin="anonymous"></video>
+		<div>
+			<button id="file-btn">File</button>
+			<input type="text" placeholder="src..." id="src-input">
+			<button id="src-btn">Set!</button>
+		</div>
+		<input type="file" id="file-input" />
+		<script>
+			/**
+			 * document query selector
+			 * @param {*} selector - select
+			 * @param {*} ctx - context
+			 * @returns {HTMLElement} ctx.querySelector(selector)
+			 */
+			const dqs = (selector, ctx = document) => {
+				return ctx.querySelector(selector);
+			}
+
+			/**
+			 * alias for addEventListener
+			 * @param {*} event - event name
+			 * @param {*} callback - event callback
+			 * @returns {HTMLElement} this
+			 */
+			HTMLElement.prototype.on = function(event, callback, options={}) {
+				this.addEventListener(event, callback, options);
+				return this;
+			}
+		</script>
+		<script>
+			const Plugin = videojs.getPlugin('plugin');
+
+			class VrZoom extends Plugin {
+				constructor(player, options = {}) {
+					super(player, options);
+					this.player = player;
+					this.options = Object.assign({
+						minFov: 30,
+						maxFov: 115,
+						defaultFov: 70,
+						zoomFovUnit: 1
+					}, options);
+
+					this.setup();
+				}
+
+				zoomHandler (ev) {
+					if (this.player.paused()) return;
+					ev.preventDefault();
+
+					const vr = this.player.vr();
+					let fov = vr.camera.fov + ((ev.deltaY < 0) ? -1 : 1) * this.options.zoomFovUnit;
+
+					fov = Math.min(this.options.maxFov, Math.max(this.options.minFov, fov));
+
+					vr.camera.fov = fov;
+					vr.camera.updateProjectionMatrix();
+				}
+
+				setup() {
+					const $video = this.player.el();
+					$video.on('wheel', this.zoomHandler.bind(this));
+				}
+			}
+
+			videojs.registerPlugin('vrZoom', VrZoom);
+		</script>
+		<script>
+			let $srcBtn = dqs("button#src-btn");
+			let $input = dqs("input#src-input");
+
+			let player = videojs('my-video', {playbackRates: [0.5, 0.75, 1, 1.5, 2, 3], controlBar: { pictureInPictureToggle: true }});
+			player.width(window.visualViewport.width * 0.9);
+			player.vr({ projection: '180' });
+			player.vrZoom({ minFov: 0, zoomFovUnit: 3 });
+
+			$srcBtn.on("click", setVideo);
+
+			$input.on("keydown", ev => {
+				if (ev.key != "Enter") return;
+				setVideo();
+			});
+
+			function setVideo() {
+				if (player.src() && player.src().slice(0, 5) == "blob:") {
+					URL.revokeObjectURL(player.src());
+				}
+
+				let filename = $input.value;
+				if (filename == "") return;
+
+				let ext = (filename.slice(0, 5) == "blob:") ? filename.split("#").pop() : filename.split(".").pop();
+
+				player.src({ type: `video/${ext}`, src: filename });
+			}
+		</script>
+		<script>
+			let $fileBtn = dqs("button#file-btn");
+			let $fileInput = dqs("input#file-input");
+
+			$fileBtn.on("click", ev => {
+				$fileInput.click();
+			});
+
+			$fileInput.on("change", ev => {
+				let file = ev.target.files[0];
+
+				if (file) {
+					$input.value = URL.createObjectURL(file) + "#" + file.type.split("/")[1];
+					setVideo();
+				}
+			});
+		</script>
+	</body>
+</html>
