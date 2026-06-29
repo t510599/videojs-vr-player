@@ -40,6 +40,23 @@
 				max-width: 85vw;
 			}
 
+			.video-js.dropping::after {
+				content: "Drop a video file here";
+				position: absolute;
+				top: 0;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 1.5rem;
+				color: white;
+				background-color: rgba(0, 187, 255, 0.5);
+				border-radius: 0.4rem;
+				border: 2px dashed lightblue;
+			}
+
 			button {
 				display: inline-block;
 				border: none;
@@ -300,17 +317,42 @@
 			let $fileBtn = dqs("button#file-btn");
 			let $fileInput = dqs("input#file-input");
 
-			$fileBtn.on("click", ev => {
-				$fileInput.click();
-			});
-
-			$fileInput.on("change", ev => {
-				let file = ev.target.files[0];
+			function selectFile(ev) {
+				let file;
+				if (ev.type == "drop") {
+					file = ev.dataTransfer.files[0];
+				} else if (ev.type == "change") {
+					file = ev.target.files[0];
+				}
 
 				if (file) {
 					$input.value = URL.createObjectURL(file) + "#" + file.type.split("/")[1];
 					setVideo();
 				}
+			}
+
+			$fileBtn.on("click", ev => {
+				$fileInput.click();
+			});
+
+			$fileInput.on("change", selectFile);
+
+			window.addEventListener("dragover", ev => {
+				ev.preventDefault();
+				player.el().classList.toggle("dropping", true);
+			});
+
+			window.addEventListener("dragleave", ev => {
+				ev.preventDefault();
+				// leaving window
+				if (!ev.fromElement) player.el().classList.toggle("dropping", false);
+			});
+
+			window.addEventListener("drop", ev => {
+				ev.preventDefault();
+				player.el().classList.toggle("dropping", false);
+				if (ev.target.closest(".video-js") != player.el()) return;
+				selectFile(ev);
 			});
 		</script>
 	</body>
