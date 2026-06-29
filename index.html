@@ -148,7 +148,6 @@
 					}, options);
 
 					this.evCache = [];
-					this.cacheCleanTimer = null;
 					this.prevDiff = -1;
 
 					this.setup();
@@ -176,30 +175,22 @@
 				}
 
 				pointerupHandler(ev) {
-					if (this.cleanCacheTimer) clearTimeout(this.cleanCacheTimer);
-
 					// Remove this event from the target's cache
 					const index = this.evCache.findIndex(
 						(cachedEv) => cachedEv.pointerId === ev.pointerId
 					);
-					this.evCache.splice(index, 1);
+					if (index >= 0) this.evCache.splice(index, 1);
 
 					if (this.evCache.length < 2) {
 						this.prevDiff = -1;
 					}
-
-					// reset zoom
-					this.cleanCacheTimer = setTimeout(() => { this.evCache = []; this.prevDiff = -1; }, 3000);
 				}
 
 				zoomPointerHandler(ev) {
-					if (this.cleanCacheTimer) clearTimeout(this.cleanCacheTimer);
-					this.cleanCacheTimer = null;
-
 					const index = this.evCache.findIndex(
 						(cachedEv) => cachedEv.pointerId === ev.pointerId
 					);
-					this.evCache[index] = ev;
+					if (index >= 0) this.evCache[index] = ev;
 
 					if (this.evCache.length === 2) {
 						// Calculate the distance between the two pointers
